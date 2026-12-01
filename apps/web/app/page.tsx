@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Agents } from "@/components/Agents";
 import { STAGES } from "@/components/AgentGraph";
@@ -25,6 +26,9 @@ export default function Home() {
   const [stage, setStage] = useState(STAGES);
   const [running, setRunning] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const autoScroll = useRef(false);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const play = useCallback(() => {
     clearInterval(timer.current ?? undefined);
@@ -37,6 +41,12 @@ export default function Home() {
       if (s >= STAGES) {
         clearInterval(timer.current ?? undefined);
         setRunning(false);
+        if (autoScroll.current) {
+          autoScroll.current = false;
+          setReady(true);
+          setTimeout(() => scrollToId("findings"), 600);
+          setTimeout(() => setReady(false), 4000);
+        }
       }
     }, STAGE_MS);
   }, []);
@@ -53,13 +63,20 @@ export default function Home() {
 
   async function ask(q: string) {
     if (running) return;
+    setFailed(false);
+    setRunning(true);
+    setStage(0);
     scrollToId("agents");
     try {
       const res = await api.investigate(q);
       setInv(res);
+      autoScroll.current = true;
       play();
     } catch {
-      /* API offline: the hero stays as is */
+      setRunning(false);
+      setStage(STAGES);
+      setFailed(true);
+      setTimeout(() => setFailed(false), 5000);
     }
   }
 
@@ -71,7 +88,7 @@ export default function Home() {
         <Hero onAsk={ask} busy={running} />
         <Agents inv={inv} stage={stage} running={running} onReplay={play} />
         {inv && (
-          <div key={inv.trace_id}>
+          <div key={`run-${inv.trace_id}`}>
             {hasNumbers(inv) ? (
               <>
                 <Findings inv={inv} onActions={(actions) => setInv({ ...inv, actions })} />
@@ -89,9 +106,58 @@ export default function Home() {
           </div>
         )}
         <Evals />
-        {inv && <Hood key={inv.trace_id} inv={inv} />}
+        {inv && <Hood key={`hood-${inv.trace_id}`} inv={inv} />}
       </main>
       <Footer />
+      <Status running={running} stage={stage} ready={ready} failed={failed} />
     </>
+  );
+}
+
+// one label per stage of the agent graph animation
+const STEP_LABEL = [
+  "Sending your question",
+  "Supervisor is planning",
+  "Analyst is querying the database",
+  "Analyst briefs the researcher",
+  "Researcher is searching documents",
+  "Investigator is linking evidence",
+  "Verifier is checking every claim",
+  "Verifier hands over to the reporter",
+  "Reporter is writing the report",
+];
+
+/** Floating status so a visitor always knows what is happening after they ask. */
+function Status({ running, stage, ready, failed }: { running: boolean; stage: number; ready: boolean; failed: boolean }) {
+  const show = running || ready || failed;
+  const label = failed ? "Could not reach the API. Try again in a moment." : ready ? "Report ready. Taking you to the findings." : STEP_LABEL[Math.min(stage, STEP_LABEL.length - 1)];
+  return (
+    <AnimatePresence>
+      {show && (
+        <motion.button
+          initial={{ y: 80, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ y: 80, opacity: 0 }}
+          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          onClick={() => ready && scrollToId("findings")}
+          className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 overflow-hidden rounded-full bg-ink py-3 pl-4 pr-5 text-[14px] text-bg shadow-[0_20px_50px_-15px_rgba(20,20,19,0.5)]"
+        >
+          {failed ? (
+            <span className="size-2 rounded-full bg-rose" />
+          ) : ready ? (
+            <span className="grid size-5 place-items-center rounded-full bg-olive text-[11px]">✓</span>
+          ) : (
+            <span className="size-4 animate-spin rounded-full border-2 border-white/25 border-t-clay" />
+          )}
+          <AnimatePresence mode="wait">
+            <motion.span key={label} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.25 }} className="whitespace-nowrap">
+              {label}
+            </motion.span>
+          </AnimatePresence>
+          {running && <span className="font-mono text-[11px] text-white/50">{Math.min(stage + 1, STAGES)}/{STAGES}</span>}
+          {running && <motion.span className="absolute inset-x-0 bottom-0 h-[2px] origin-left bg-clay" animate={{ scaleX: (stage + 1) / STAGES }} transition={{ duration: 0.5 }} />}
+        </motion.button>
+      )}
+    </AnimatePresence>
   );
 }
