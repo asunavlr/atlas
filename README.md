@@ -85,6 +85,17 @@ Measured on the 30 questions in `apps/api/atlas/evaluation/questions.json`. Rege
 
 Hybrid search beats either method alone. Synonym-based query rewriting did *not* help ranking here: it raised recall elsewhere but pushed the right document down. So the eval keeps it as a separate config instead of assuming it helps. The corpus is small, so treat these as a baseline, not a claim about production scale.
 
+## Performance
+
+Measured with `scripts/bench.py` (30 requests after warm-up, mock LLM, local Postgres, MacBook Air):
+
+| Change | p50 | p95 |
+|---|---|---|
+| New connection per request | 66.3 ms | 73.2 ms |
+| Connection pool (psycopg_pool) | 60.7 ms | 65.4 ms |
+
+The trace pointed at connection setup, and pooling removed about 6 ms per request (8%). The breakdown afterwards showed the rest: the researcher runs 14 hybrid searches in sequence (36 ms), and keyword search is most of each one. With a real LLM, model calls dominate, so the next win there is running the researcher's searches in parallel.
+
 ## Run it
 
 ```bash

@@ -1,8 +1,10 @@
+import atexit
 from contextlib import contextmanager
 
 import psycopg
 from pgvector.psycopg import register_vector
 from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
 
 from atlas.config import DATABASE_URL, EMBED_DIM
 
@@ -56,13 +58,29 @@ def connect():
     return conn
 
 
+def _configure(conn):
+    register_vector(conn)
+
+
+_pool: ConnectionPool | None = None
+
+
+def pool() -> ConnectionPool:
+    """Opened on first use, so importing the app never touches the database."""
+    global _pool
+    if _pool is None:
+        _pool = ConnectionPool(
+            DATABASE_URL, min_size=2, max_size=10, open=True, configure=_configure,
+            kwargs={"row_factory": dict_row, "autocommit": True},
+        )
+        atexit.register(_pool.close)
+    return _pool
+
+
 @contextmanager
 def session():
-    conn = connect()
-    try:
+    with pool().connection() as conn:
         yield conn
-    finally:
-        conn.close()
 
 
 def init_schema(conn):

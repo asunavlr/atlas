@@ -2,13 +2,14 @@
 import time
 
 from atlas.data.generate import build
-from atlas.db import init_schema, session
+from atlas.db import connect, init_schema
 from atlas.ingestion.ingest import index, load_tables
 
 
 def main():
     t = time.time()
-    with session() as conn:
+    # plain connection: the pool registers pgvector, which needs the extension created first
+    with connect() as conn:
         init_schema(conn)
         data = build()
         with conn.transaction():
