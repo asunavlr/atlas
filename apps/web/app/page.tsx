@@ -16,6 +16,10 @@ import { api, Investigation } from "@/lib/api";
 
 const STAGE_MS = 750;
 
+/** A report only has KPIs and charts when the analyst ran. */
+const hasNumbers = (inv: Investigation) =>
+  inv.report.headline?.q3_rate != null && !!inv.report.charts?.tickets_by_month && !!inv.report.charts?.churn_by_segment;
+
 export default function Home() {
   const [inv, setInv] = useState<Investigation | null>(null);
   const [stage, setStage] = useState(STAGES);
@@ -68,8 +72,19 @@ export default function Home() {
         <Agents inv={inv} stage={stage} running={running} onReplay={play} />
         {inv && (
           <div key={inv.trace_id}>
-            <Findings inv={inv} onActions={(actions) => setInv({ ...inv, actions })} />
-            <Evidence inv={inv} />
+            {hasNumbers(inv) ? (
+              <>
+                <Findings inv={inv} onActions={(actions) => setInv({ ...inv, actions })} />
+                <Evidence inv={inv} />
+              </>
+            ) : (
+              <section id="findings" className="border-t border-line px-5 py-24">
+                <div className="mx-auto max-w-3xl text-center">
+                  <p className="font-serif text-3xl leading-snug">{inv.report.summary || "No findings for this question."}</p>
+                  <p className="mt-4 text-[15px] text-mute">The supervisor did not route this question to the analyst, so there are no numbers to chart. Try a question about churn, retention or revenue.</p>
+                </div>
+              </section>
+            )}
             <Observability inv={inv} />
           </div>
         )}

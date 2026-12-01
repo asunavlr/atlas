@@ -53,7 +53,7 @@ class MockLLM:
     def _route(self, prompt: str) -> str:
         q = prompt.lower()
         agents = ["researcher", "investigator", "reporter"]
-        if re.search(r"churn|rate|revenue|mrr|how many|count|segment|trend|increase|drop", q):
+        if re.search(r"churn|retention|retain|cancel|lost|losing|affect|impact|why|cause|rate|revenue|mrr|how many|count|segment|trend|increase|drop|customers", q):
             agents.insert(0, "analyst")
         return json.dumps(agents)
 

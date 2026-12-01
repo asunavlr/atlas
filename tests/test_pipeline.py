@@ -26,3 +26,11 @@ def test_hybrid_search_finds_postmortem():
     with session() as c:
         hits = hybrid_search(c, "root cause of lost offline edits", k=5, kinds=["doc"])
     assert hits[0]["doc_id"] == "doc-postmortem-sync"
+
+
+def test_suggested_questions_reach_the_analyst():
+    """Every suggestion in the UI must produce numbers, or the report has nothing to chart."""
+    for q in ("Which customer segments churned the most last quarter, and why?", "Did the support reorganization affect retention?"):
+        with session() as c:
+            out = investigate(c, q)
+        assert out["report"]["headline"]["q3_rate"] is not None, q
