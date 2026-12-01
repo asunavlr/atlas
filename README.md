@@ -61,7 +61,7 @@ With OpenTelemetry on, one investigation is one trace: the HTTP request, each ag
 | Area | Implementation |
 |---|---|
 | Agents | LangGraph state graph, 6 nodes, conditional routing |
-| Retrieval | pgvector (HNSW, cosine) + Postgres full-text, RRF fusion, metadata filters (kind, date), query rewriting |
+| Retrieval | pgvector (HNSW, cosine) + Postgres full-text, RRF fusion, metadata filters (kind, date), query rewriting, optional cross-encoder reranking (fastembed, local) |
 | Text-to-SQL | sqlglot AST validation: single SELECT, table allowlist, no DML/DDL, automatic LIMIT; READ ONLY transaction, 3s timeout |
 | Grounding | Verifier rejects causes without numeric and documentary support |
 | Human in the loop | Proposed actions stored as `pending`, approved or rejected via API/UI |
@@ -82,8 +82,9 @@ Measured on the 30 questions in `apps/api/atlas/evaluation/questions.json`. Rege
 | keyword | 0.967 | 0.861 | 0.8 ms |
 | **hybrid** | **1.000** | **0.892** | 1.8 ms |
 | hybrid + query rewrite | 1.000 | 0.834 | 1.7 ms |
+| **hybrid + rerank** | **1.000** | **0.983** | 64.0 ms |
 
-Hybrid search beats either method alone. Synonym-based query rewriting did *not* help ranking here: it raised recall elsewhere but pushed the right document down. So the eval keeps it as a separate config instead of assuming it helps. The corpus is small, so treat these as a baseline, not a claim about production scale.
+Hybrid search beats either method alone. A local cross-encoder reranker (`ms-marco-MiniLM-L-6-v2`, ONNX, free) re-scores the top 30 hybrid results and moves the right document to rank 1 in almost every question, for about 62 ms extra per query. Worth it for the final answer, too slow to run on every candidate set inside an agent loop without care. Synonym-based query rewriting did *not* help ranking here: it raised recall elsewhere but pushed the right document down. So the eval keeps it as a separate config instead of assuming it helps. The corpus is small (15 internal documents), so treat these as a baseline, not a claim about production scale.
 
 ## Performance
 
@@ -102,7 +103,7 @@ The trace pointed at connection setup, and pooling removed about 6 ms per reques
 docker compose up -d db                 # Postgres 17 + pgvector on :5433
 
 cd apps/api
-uv sync
+uv sync                                 # add --extra rerank for the local reranker
 uv run python -m atlas.setup            # generate Fieldstack, load, index (~2s)
 uv run uvicorn atlas.main:app --reload  # API on :8000, docs at /docs
 uv run pytest ../../tests               # 18 tests
@@ -120,7 +121,7 @@ To use a real model instead of the mock: `ATLAS_LLM=anthropic ANTHROPIC_API_KEY=
 | Method | Path | |
 |---|---|---|
 | POST | `/investigate` | Run the full agent workflow |
-| GET | `/search?q=&mode=hybrid\|vector\|keyword` | Retrieval only |
+| GET | `/search?q=&mode=hybrid\|vector\|keyword&rerank=true` | Retrieval only |
 | POST | `/sql` | Run SQL through the guardrails |
 | POST | `/actions/{id}/approve\|reject` | Human approval |
 | GET | `/traces`, `/traces/{id}` | Past investigations |
@@ -131,7 +132,7 @@ To use a real model instead of the mock: `ATLAS_LLM=anthropic ANTHROPIC_API_KEY=
 Planned, **not built yet**:
 
 **Retrieval**
-- Cross-encoder reranking (bge-reranker or Cohere Rerank) as a 5th eval config
+- Larger rerankers (bge-reranker-v2-m3, Cohere Rerank) compared against MiniLM
 - True BM25 (ParadeDB `pg_search`) in place of `ts_rank`
 - Real embedding models (local sentence-transformers, OpenAI, Voyage) compared in the eval lab
 - Contextual retrieval: chunk-level context prepended before embedding

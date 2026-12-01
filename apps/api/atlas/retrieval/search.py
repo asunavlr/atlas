@@ -41,15 +41,20 @@ def keyword_search(conn, query, k=20, kinds=None, since=None, until=None):
         [terms, *params, terms, k]).fetchall()
 
 
-def hybrid_search(conn, query, k=8, kinds=None, since=None, until=None, rewrite=True):
+def hybrid_search(conn, query, k=8, kinds=None, since=None, until=None, rewrite=True, rerank=False, candidates=30):
     q = get_llm().complete("rewrite", query).text if rewrite else query
     scores, rows = {}, {}
     for ranked in (vector_search(conn, q, 30, kinds, since, until), keyword_search(conn, q, 30, kinds, since, until)):
         for rank, r in enumerate(ranked):
             scores[r["id"]] = scores.get(r["id"], 0) + 1 / (RRF_K + rank + 1)
             rows[r["id"]] = r
-    best = sorted(scores, key=scores.get, reverse=True)[:k]
-    return [{**rows[i], "score": round(scores[i], 4)} for i in best]
+    best = sorted(scores, key=scores.get, reverse=True)[: candidates if rerank else k]
+    out = [{**rows[i], "score": round(scores[i], 4)} for i in best]
+    if rerank:
+        from atlas.retrieval.rerank import rerank as cross_encode
+
+        out = cross_encode(query, out, k)  # rerank on the user's words, not the expanded query
+    return out
 
 
 def search(conn, query, mode="hybrid", k=8, **f):

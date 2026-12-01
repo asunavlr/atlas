@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from atlas.db import session
+from atlas.retrieval import rerank
 from atlas.retrieval.search import hybrid_search, keyword_search, vector_search
 
 HERE = Path(__file__).parent
@@ -21,6 +22,8 @@ CONFIGS = {
     "hybrid": lambda c, q: hybrid_search(c, q, 20, kinds=["doc", "release"], rewrite=False),
     "hybrid + query rewrite": lambda c, q: hybrid_search(c, q, 20, kinds=["doc", "release"], rewrite=True),
 }
+if rerank.available():
+    CONFIGS["hybrid + rerank"] = lambda c, q: hybrid_search(c, q, 20, kinds=["doc", "release"], rewrite=False, rerank=True)
 
 
 def ranked_docs(rows):

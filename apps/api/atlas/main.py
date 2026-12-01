@@ -10,6 +10,7 @@ from atlas.agents.graph import investigate
 from atlas.analytics.sql import TEMPLATES, UnsafeSQL, run
 from atlas.config import LLM_PROVIDER
 from atlas.db import session
+from atlas.retrieval.rerank import available as rerank_available
 from atlas.retrieval.search import search
 from atlas.telemetry import setup as setup_telemetry
 
@@ -40,11 +41,18 @@ def post_investigate(body: Ask):
 
 
 @app.get("/search")
-def get_search(q: str, mode: str = "hybrid", k: int = 8, kind: str | None = None, since: date | None = None):
+def get_search(q: str, mode: str = "hybrid", k: int = 8, kind: str | None = None, since: date | None = None, rerank: bool = False):
     if mode not in ("hybrid", "vector", "keyword"):
         raise HTTPException(400, "mode must be hybrid, vector or keyword")
+    filters = {"kinds": [kind] if kind else None, "since": since}
+    if rerank:
+        if mode != "hybrid":
+            raise HTTPException(400, "rerank works with mode=hybrid")
+        if not rerank_available():
+            raise HTTPException(501, "install the reranker: uv sync --extra rerank")
+        filters["rerank"] = True
     with session() as c:
-        return search(c, q, mode, min(k, 50), kinds=[kind] if kind else None, since=since)
+        return search(c, q, mode, min(k, 50), **filters)
 
 
 @app.post("/sql")
