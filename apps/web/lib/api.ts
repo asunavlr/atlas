@@ -77,3 +77,25 @@ export const AGENTS = [
 export const pct = (v: number, digits = 1) => `${(v * 100).toFixed(digits)}%`;
 export const eur = (v: number) => `€${Math.round(v).toLocaleString("en-IE")}`;
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+export type Stats = {
+  investigations: number;
+  p50_ms: number;
+  p95_ms: number;
+  tokens: number;
+  cost_usd: number;
+  sql_blocked: number;
+  actions: Record<string, number>;
+  agents: Record<string, number>;
+  recent_ms: number[];
+};
+
+export const extra = {
+  stats: () => call<Stats>("/stats"),
+  sql: async (sql: string): Promise<{ ok: true; sql: string; rows: Row[] } | { ok: false; reason: string }> => {
+    const r = await fetch(`${API}/sql`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sql }) });
+    const body = await r.json();
+    if (r.ok) return { ok: true, ...body };
+    return { ok: false, reason: String(body.detail ?? r.statusText).replace(/^rejected: /, "") };
+  },
+};

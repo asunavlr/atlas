@@ -127,3 +127,32 @@ def evals():
 @app.get("/metrics", include_in_schema=False)
 def prometheus_metrics():
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
+@app.get("/stats")
+def stats():
+    """Live numbers for the in-app observability panel, computed from stored traces."""
+    with session() as c:
+        rows = c.execute("SELECT created_at, steps FROM traces ORDER BY created_at DESC LIMIT 300").fetchall()
+        decided = {r["status"]: r["n"] for r in c.execute("SELECT status, count(*) AS n FROM actions GROUP BY status").fetchall()}
+        total = c.execute("SELECT count(*) AS n FROM traces").fetchone()["n"]
+    runs = [sum(s["ms"] for s in r["steps"]) for r in rows]
+    per_agent: dict[str, list[float]] = {}
+    tokens = 0
+    for r in rows:
+        for s in r["steps"]:
+            per_agent.setdefault(s["agent"], []).append(s["ms"])
+            tokens += s["input_tokens"] + s["output_tokens"]
+    srt = sorted(runs)
+    q = lambda p: round(srt[min(len(srt) - 1, int(p * len(srt)))], 1) if srt else 0
+    return {
+        "investigations": total,
+        "p50_ms": q(0.5),
+        "p95_ms": q(0.95),
+        "tokens": tokens,
+        "cost_usd": 0.0,
+        "sql_blocked": int(metrics.SQL_REJECTED._value.get()),
+        "actions": decided,
+        "agents": {a: round(sum(v) / len(v), 2) for a, v in per_agent.items()},
+        "recent_ms": [round(x, 1) for x in reversed(runs[:40])],
+    }

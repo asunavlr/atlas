@@ -6,7 +6,9 @@ Ask a business question. ATLAS routes it to specialised agents that query the da
 
 Runs fully offline for **$0**: the LLM and the embeddings are deterministic mocks behind a provider interface, so you can swap in a real model with one environment variable.
 
-![ATLAS report: KPIs, verified root causes and actions waiting for approval](docs/img/ui-report.png)
+![Atlas](docs/img/ui-hero.png)
+
+![Six agents, live: every message between agents and data stores](docs/img/ui-agents.png)
 
 ## The demo
 
@@ -18,9 +20,11 @@ ATLAS returns:
 
 > Churn rose from 2.6% in Q2 to 5.8% in Q3 2026 (29 to 72 customers, €22,887 MRR lost in Q3). Main causes: mobile sync problems (20 customers, €5,722 MRR); slow support (13 customers, €5,580 MRR); price increase (13 customers, €1,127 MRR).
 
-| Sources for each cause | Evidence charts | Eval lab |
-|---|---|---|
-| ![](docs/img/ui-sources.png) | ![](docs/img/ui-evidence.png) | ![](docs/img/ui-evals.png) |
+| Root causes and approvals | Sources for each cause |
+|---|---|
+| ![](docs/img/ui-findings.png) | ![](docs/img/ui-sources.png) |
+| **Evidence charts** | **Try to break the SQL guard** |
+| ![](docs/img/ui-evidence.png) | ![](docs/img/ui-guardrail.png) |
 
 Each cause links to the release notes, postmortem, pricing memo and tickets that support it. Generic reasons with no internal evidence, like "switched to a competitor", are flagged as unsupported instead of being reported as causes.
 
@@ -82,7 +86,7 @@ The API exposes Prometheus metrics at `/metrics`: request latency by route, late
 | Evaluation | 30 labelled questions, 4 retrieval configs, hit@5 / MRR / latency |
 | Providers | `LLM` interface: `MockLLM` (default), `AnthropicLLM` (opt-in) |
 | API | FastAPI + Pydantic |
-| UI | Next.js 15, React 19, Tailwind 4, Recharts: live agent pipeline, KPI report, sources drawer, evidence charts with release markers, execution waterfall, history, eval lab |
+| UI | Next.js 15, React 19, Tailwind 4, Motion, Lenis, Recharts. One page: live agent graph with the messages agents pass, cited findings, scroll-animated evidence charts, in-app observability (span waterfall, latency, per-agent time), an interactive SQL guardrail, and the eval lab |
 | Infra | Docker Compose, GitHub Actions (tests + retrieval quality gate) |
 
 ## Eval lab results

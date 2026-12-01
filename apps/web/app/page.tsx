@@ -1,31 +1,80 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Agents } from "@/components/Agents";
+import { STAGES } from "@/components/AgentGraph";
 import { Evals } from "@/components/Evals";
-import { HistoryView } from "@/components/HistoryView";
-import { Investigate } from "@/components/Investigate";
-import { Sidebar, View } from "@/components/Sidebar";
-import { Investigation } from "@/lib/api";
+import { Evidence } from "@/components/Evidence";
+import { Findings } from "@/components/Findings";
+import { Footer } from "@/components/Footer";
+import { Hero } from "@/components/Hero";
+import { scrollToId, SmoothScroll } from "@/components/motion";
+import { Nav } from "@/components/Nav";
+import { Observability } from "@/components/Observability";
+import { api, Investigation } from "@/lib/api";
+
+const STAGE_MS = 750;
 
 export default function Home() {
-  const [view, setView] = useState<View>("investigate");
-  const [current, setCurrent] = useState<Investigation | null>(null);
+  const [inv, setInv] = useState<Investigation | null>(null);
+  const [stage, setStage] = useState(STAGES);
+  const [running, setRunning] = useState(false);
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const play = useCallback(() => {
+    clearInterval(timer.current ?? undefined);
+    setRunning(true);
+    setStage(0);
+    let s = 0;
+    timer.current = setInterval(() => {
+      s += 1;
+      setStage(s);
+      if (s >= STAGES) {
+        clearInterval(timer.current ?? undefined);
+        setRunning(false);
+      }
+    }, STAGE_MS);
+  }, []);
+
+  // Open on the latest investigation so the page is never empty.
+  useEffect(() => {
+    api
+      .traces()
+      .then((t) => (t[0] ? api.trace(t[0].id) : api.investigate("Why did customer churn increase in Q3? Compare complaints with product releases and recommend three actions.")))
+      .then(setInv)
+      .catch(() => {});
+    return () => clearInterval(timer.current ?? undefined);
+  }, []);
+
+  async function ask(q: string) {
+    if (running) return;
+    scrollToId("agents");
+    try {
+      const res = await api.investigate(q);
+      setInv(res);
+      play();
+    } catch {
+      /* API offline: the hero stays as is */
+    }
+  }
 
   return (
-    <div className="lg:flex">
-      <Sidebar view={view} onChange={setView} />
-      <main className="min-w-0 flex-1">
-        {view === "investigate" && <Investigate result={current} onResult={setCurrent} />}
-        {view === "history" && (
-          <HistoryView
-            onOpen={(inv) => {
-              setCurrent(inv);
-              setView("investigate");
-            }}
-          />
+    <>
+      <SmoothScroll />
+      <Nav />
+      <main>
+        <Hero onAsk={ask} busy={running} />
+        <Agents inv={inv} stage={stage} running={running} onReplay={play} />
+        {inv && (
+          <div key={inv.trace_id}>
+            <Findings inv={inv} onActions={(actions) => setInv({ ...inv, actions })} />
+            <Evidence inv={inv} />
+            <Observability inv={inv} />
+          </div>
         )}
-        {view === "evals" && <Evals />}
+        <Evals />
       </main>
-    </div>
+      <Footer />
+    </>
   );
 }

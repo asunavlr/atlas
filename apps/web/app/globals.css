@@ -1,53 +1,38 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #09090b;
-  --color-surface: #111113;
-  --color-raised: #17171a;
-  --color-line: #232327;
-  --color-line-strong: #2e2e33;
-  --color-fg: #f4f4f5;
-  --color-muted: #a1a1aa;
-  --color-subtle: #6b6b74;
-  --color-accent: #8b9cff;
-  --color-good: #4ade80;
-  --color-warn: #fbbf24;
-  --color-bad: #fb7185;
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --color-bg: #faf9f5;
+  --color-card: #f0eee6;
+  --color-card2: #e8e6dc;
+  --color-ink: #141413;
+  --color-mute: #5e5d59;
+  --color-faint: #8f8d85;
+  --color-line: #e3e1d7;
+  --color-clay: #d97757;
+  --color-olive: #788c5d;
+  --color-sky: #6a9bcc;
+  --color-rose: #c4645c;
+  --font-serif: var(--font-newsreader), Georgia, serif;
+  --font-sans: var(--font-instrument), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 }
 
-html {
-  color-scheme: dark;
+html { background: var(--color-bg); overflow-x: clip; }
+body { background: var(--color-bg); color: var(--color-ink); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; overflow-x: clip; }
+::selection { background: #d5d2c8; }
+.font-serif { font-weight: 420; letter-spacing: -0.02em; font-optical-sizing: auto; }
+
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+
+.grain {
+  background-image: radial-gradient(color-mix(in oklab, var(--color-ink) 9%, transparent) 1px, transparent 1px);
+  background-size: 18px 18px;
 }
 
-body {
-  background: var(--color-bg);
-  color: var(--color-fg);
-  font-feature-settings: "cv11", "ss01";
-}
+.recharts-cartesian-axis-tick-value { fill: var(--color-faint); font-size: 11px; font-family: var(--font-mono); }
+.recharts-tooltip-cursor { fill: color-mix(in oklab, var(--color-ink) 4%, transparent); }
 
-::selection {
-  background: color-mix(in oklab, var(--color-accent) 35%, transparent);
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
-
-@keyframes rise {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
-}
-.rise { animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-
-@keyframes pulse-ring {
-  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-accent) 55%, transparent); }
-  100% { box-shadow: 0 0 0 10px transparent; }
-}
-.pulse-ring { animation: pulse-ring 1.2s ease-out infinite; }
-
-@keyframes slide-in {
-  from { transform: translateX(100%); }
-  to { transform: none; }
-}
-.slide-in { animation: slide-in 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-
-.recharts-cartesian-axis-tick-value { fill: var(--color-subtle); font-size: 11px; }
-.recharts-tooltip-cursor { fill: color-mix(in oklab, var(--color-fg) 4%, transparent); }
