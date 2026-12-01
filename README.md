@@ -50,6 +50,12 @@ question ───────▶ │ supervisor │  routes the question
 
 Built with **LangGraph**. Every step is traced with latency, tokens and cost.
 
+### Tracing
+
+With OpenTelemetry on, one investigation is one trace: the HTTP request, each agent, and every SQL query underneath it.
+
+![One /investigate request in Jaeger: 72 spans across 6 agents](docs/img/jaeger-trace.png)
+
 ## What's in it today
 
 | Area | Implementation |
@@ -59,7 +65,7 @@ Built with **LangGraph**. Every step is traced with latency, tokens and cost.
 | Text-to-SQL | sqlglot AST validation: single SELECT, table allowlist, no DML/DDL, automatic LIMIT; READ ONLY transaction, 3s timeout |
 | Grounding | Verifier rejects causes without numeric and documentary support |
 | Human in the loop | Proposed actions stored as `pending`, approved or rejected via API/UI |
-| Observability | Per-step trace (agent, latency, tokens, cost) stored in Postgres |
+| Observability | OpenTelemetry: one trace per request, HTTP -> agent spans -> SQL spans, tokens and cost as span attributes, exported to Jaeger. Per-step trace also stored in Postgres for the UI |
 | Evaluation | 30 labelled questions, 4 retrieval configs, hit@5 / MRR / latency |
 | Providers | `LLM` interface: `MockLLM` (default), `AnthropicLLM` (opt-in) |
 | API | FastAPI + Pydantic |
@@ -93,6 +99,8 @@ uv run pytest ../../tests               # 18 tests
 cd ../web
 npm install && npm run dev              # UI on :3000
 ```
+
+Tracing (optional, free): `docker compose up -d jaeger`, start the API with `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`, open http://localhost:16686.
 
 To use a real model instead of the mock: `ATLAS_LLM=anthropic ANTHROPIC_API_KEY=... uvicorn atlas.main:app`.
 
@@ -130,7 +138,6 @@ Planned, **not built yet**:
 - RAGAS: faithfulness, answer relevancy, context precision
 - LLM-as-judge evals and model comparison (Claude, GPT, open models) on cost and quality
 - Langfuse for LLM traces and prompt versioning
-- OpenTelemetry spans across API, agents and database
 - Prometheus metrics and Grafana dashboards (latency, tokens, cost per request)
 
 **Platform**

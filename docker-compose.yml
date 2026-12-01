@@ -19,11 +19,19 @@ services:
     environment:
       DATABASE_URL: postgresql://atlas:atlas@db:5432/atlas
       ATLAS_LLM: mock
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     ports:
       - "8000:8000"
     depends_on:
       db:
         condition: service_healthy
+
+  # Free local trace viewer: http://localhost:16686
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    ports:
+      - "16686:16686"
+      - "4318:4318"
 
 volumes:
   pgdata:

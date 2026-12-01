@@ -6,6 +6,10 @@ import time
 import uuid
 from contextlib import contextmanager
 
+from opentelemetry.trace import Status, StatusCode
+
+from atlas.telemetry import tracer
+
 
 class Trace:
     def __init__(self, question):
@@ -17,15 +21,21 @@ class Trace:
     def span(self, agent, detail=""):
         step = {"agent": agent, "detail": detail, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}
         t = time.perf_counter()
-        try:
-            yield step
-            step["status"] = "ok"
-        except Exception as e:
-            step["status"] = f"error: {e}"
-            raise
-        finally:
-            step["ms"] = round((time.perf_counter() - t) * 1000, 1)
-            self.steps.append(step)
+        with tracer.start_as_current_span(f"agent.{agent}") as otel:
+            otel.set_attribute("atlas.trace_id", self.id)
+            try:
+                yield step
+                step["status"] = "ok"
+            except Exception as e:
+                step["status"] = f"error: {e}"
+                otel.set_status(Status(StatusCode.ERROR, str(e)))
+                raise
+            finally:
+                step["ms"] = round((time.perf_counter() - t) * 1000, 1)
+                self.steps.append(step)
+                otel.set_attribute("atlas.detail", step["detail"])
+                for k in ("input_tokens", "output_tokens", "cost_usd"):
+                    otel.set_attribute(f"llm.{k}", step[k])
 
     def totals(self):
         return {

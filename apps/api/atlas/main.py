@@ -11,8 +11,10 @@ from atlas.analytics.sql import TEMPLATES, UnsafeSQL, run
 from atlas.config import LLM_PROVIDER
 from atlas.db import session
 from atlas.retrieval.search import search
+from atlas.telemetry import setup as setup_telemetry
 
 app = FastAPI(title="ATLAS", version="0.1.0", description="Multi-agent investigation platform over company data.")
+setup_telemetry(app)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], allow_methods=["*"], allow_headers=["*"])
 
 
