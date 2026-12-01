@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
-import { API, GraphDef, hood, Investigation, Span } from "@/lib/api";
+import { API, GraphDef, hood, Investigation, LOCAL, Span } from "@/lib/api";
 import { Code } from "./Code";
 import { ease, Reveal, SectionHead } from "./motion";
 
@@ -155,6 +155,10 @@ function TraceView({ inv }: { inv: Investigation }) {
     setSpans(null);
     setErr("");
     // spans reach Jaeger in batches, so retry for a few seconds after a fresh run
+    if (!LOCAL) {
+      setErr("serverless");
+      return;
+    }
     let tries = 0;
     let t: ReturnType<typeof setTimeout>;
     const attempt = () =>
@@ -215,7 +219,16 @@ function TraceView({ inv }: { inv: Investigation }) {
             )}
           </div>
           {!spans && !err && <div className="px-6 py-10 text-[14px] text-faint">Fetching spans from Jaeger…</div>}
-          {err && <div className="px-6 py-10 text-[14px] text-mute">{err}</div>}
+          {err && !LOCAL && (
+            <div className="p-6">
+              <p className="mb-5 max-w-2xl text-[14px] leading-relaxed text-mute">
+                Live traces need Jaeger, which runs next to the API with <code className="rounded bg-card px-1.5 py-0.5 font-mono text-[12px]">docker compose up</code>. This public demo
+                runs serverless, so here is a real trace from a local run: one request, every agent, every SQL query.
+              </p>
+              <img src="/jaeger-trace.png" alt="One /investigate request in Jaeger" className="w-full rounded-xl border border-line" />
+            </div>
+          )}
+          {err && LOCAL && <div className="px-6 py-10 text-[14px] text-mute">{err}</div>}
           {spans && (
             <div className="grid lg:grid-cols-[1fr_340px]">
               <ol data-lenis-prevent className="max-h-[560px] overflow-auto py-2">

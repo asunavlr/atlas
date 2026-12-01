@@ -2,6 +2,8 @@
 
 **Multi-agent investigations over company data, with citations, guardrails and measured retrieval quality.**
 
+**[Try the live demo →](https://atlas-kevinmatos.vercel.app)** · runs on Vercel (Next.js + FastAPI) with a free Neon Postgres, $0
+
 Ask a business question. ATLAS routes it to specialised agents that query the database, search internal documents and customer tickets, check every claim against evidence, and return a report with charts, sources and proposed actions that wait for human approval.
 
 Runs fully offline for **$0**: the LLM and the embeddings are deterministic mocks behind a provider interface, so you can swap in a real model with one environment variable.
@@ -191,7 +193,8 @@ Planned, **not built yet**:
 - RBAC and document-level permissions enforced at retrieval time
 - Audit log, API keys and rate limiting (Redis)
 - Background ingestion workers (Celery + Redis) with retries
-- Terraform deployment and a hosted demo environment
+- Terraform deployment
+- Managed tracing in the hosted demo (today the serverless deploy shows a recorded Jaeger trace; live traces run locally)
 
 ## Repository
 

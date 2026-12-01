@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, YAxis } from "recharts";
-import { extra, Investigation, Row, Stats } from "@/lib/api";
+import { extra, Investigation, LOCAL, Row, Stats } from "@/lib/api";
 import { P, tip } from "./Evidence";
 import { CountUp, ease, Reveal, SectionHead } from "./motion";
 
@@ -140,14 +140,14 @@ export function Observability({ inv }: { inv: Investigation }) {
 
         <Guardrail onBlocked={load} blocked={stats?.sql_blocked ?? 0} />
 
-        <Reveal>
+        {LOCAL && <Reveal>
           <p className="mt-8 text-center text-[13px] text-faint">
             Also exported to{" "}
             <a className="underline decoration-line underline-offset-4 hover:text-ink" href="http://localhost:16686" target="_blank">Jaeger</a>,{" "}
             <a className="underline decoration-line underline-offset-4 hover:text-ink" href="http://localhost:3001" target="_blank">Grafana</a> and the{" "}
             <a className="underline decoration-line underline-offset-4 hover:text-ink" href="http://localhost:8000/docs" target="_blank">API docs</a>, when running locally.
           </p>
-        </Reveal>
+        </Reveal>}
       </div>
     </section>
   );

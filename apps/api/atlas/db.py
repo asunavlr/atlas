@@ -70,8 +70,8 @@ def pool() -> ConnectionPool:
     global _pool
     if _pool is None:
         _pool = ConnectionPool(
-            DATABASE_URL, min_size=2, max_size=10, open=True, configure=_configure,
-            kwargs={"row_factory": dict_row, "autocommit": True},
+            DATABASE_URL, min_size=1, max_size=10, open=True, configure=_configure,
+            kwargs={"row_factory": dict_row, "autocommit": True, "prepare_threshold": None},
         )
         atexit.register(_pool.close)
     return _pool

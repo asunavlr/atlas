@@ -118,3 +118,6 @@ export const hood = {
     return { status: r.status, ms: Math.round(performance.now() - t), text };
   },
 };
+
+/** True when the UI talks to a local API, where Jaeger and Grafana also run. */
+export const LOCAL = API.includes("localhost") || API.includes("127.0.0.1");

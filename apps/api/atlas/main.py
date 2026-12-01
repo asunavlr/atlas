@@ -23,7 +23,8 @@ from atlas.telemetry import setup as setup_telemetry
 app = FastAPI(title="ATLAS", version="0.1.0", description="Multi-agent investigation platform over company data.")
 setup_telemetry(app)
 app.middleware("http")(metrics.http_middleware)
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], allow_methods=["*"], allow_headers=["*"])
+ORIGINS = os.getenv("ATLAS_CORS_ORIGINS", "http://localhost:3000").split(",")
+app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["*"], allow_headers=["*"])
 
 
 class Ask(BaseModel):
