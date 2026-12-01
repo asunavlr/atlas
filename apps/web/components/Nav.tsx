@@ -3,7 +3,7 @@
 import { AnimatePresence, motion, useScroll, useSpring } from "motion/react";
 import { useEffect, useState } from "react";
 import { Logo } from "./Logo";
-import { scrollToId } from "./motion";
+import { scrollToId, useScrollLock } from "./motion";
 
 export const SECTIONS = [
   { id: "agents", label: "Agents" },
@@ -18,6 +18,7 @@ export function Nav() {
   const [active, setActive] = useState("");
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  useScrollLock(open);
   const { scrollYProgress } = useScroll();
   const progress = useSpring(scrollYProgress, { stiffness: 140, damping: 30 });
 

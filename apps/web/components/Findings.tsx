@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { Action, api, cap, Cause, Citation, eur, Investigation } from "@/lib/api";
-import { CountUp, ease, Reveal, SectionHead } from "./motion";
+import { CountUp, ease, Reveal, SectionHead, useScrollLock } from "./motion";
 
 export function Findings({ inv, onActions }: { inv: Investigation; onActions: (a: Action[]) => void }) {
   const [open, setOpen] = useState<Cause | null>(null);
@@ -180,15 +180,11 @@ function Actions({ actions, onChange }: { actions: Action[]; onChange: (a: Actio
 const KIND: Record<Citation["kind"], string> = { doc: "Internal doc", release: "Release note", ticket: "Support ticket", feedback: "Survey" };
 
 function Drawer({ cause, onClose }: { cause: Cause; onClose: () => void }) {
+  useScrollLock(true);
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
-    const lenis = (window as unknown as { lenis?: { stop: () => void; start: () => void } }).lenis;
-    lenis?.stop();
-    return () => {
-      window.removeEventListener("keydown", k);
-      lenis?.start();
-    };
+    return () => window.removeEventListener("keydown", k);
   }, [onClose]);
   const internal = cause.citations.filter((c) => c.kind === "doc" || c.kind === "release");
   const voice = cause.citations.filter((c) => c.kind === "ticket" || c.kind === "feedback");
@@ -201,7 +197,7 @@ function Drawer({ cause, onClose }: { cause: Cause; onClose: () => void }) {
         exit={{ x: "100%" }}
         transition={{ duration: 0.6, ease }}
         data-lenis-prevent
-        className="absolute inset-y-0 right-0 w-full max-w-xl overflow-y-auto bg-bg shadow-2xl"
+        className="absolute inset-y-0 right-0 w-full max-w-xl overflow-y-auto overscroll-contain bg-bg shadow-2xl"
       >
         <div className="sticky top-0 border-b border-line bg-bg/90 p-7 backdrop-blur">
           <div className="flex items-start justify-between gap-6">

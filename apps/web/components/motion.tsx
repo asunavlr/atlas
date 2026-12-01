@@ -103,3 +103,22 @@ export function SectionHead({ n, kicker, title, children }: { n: string; kicker:
     </div>
   );
 }
+
+/** Freezes the page behind an overlay: no background scroll, no second scrollbar, no layout jump. */
+export function useScrollLock(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    const html = document.documentElement;
+    const lenis = (window as unknown as { lenis?: Lenis }).lenis;
+    const gap = window.innerWidth - html.clientWidth;
+    const prev = { overflow: html.style.overflow, pad: document.body.style.paddingRight };
+    lenis?.stop();
+    html.style.overflow = "hidden";
+    if (gap > 0) document.body.style.paddingRight = `${gap}px`;
+    return () => {
+      html.style.overflow = prev.overflow;
+      document.body.style.paddingRight = prev.pad;
+      lenis?.start();
+    };
+  }, [active]);
+}
