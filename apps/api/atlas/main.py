@@ -93,8 +93,9 @@ def traces(limit: int = 20):
 def trace(trace_id: str):
     with session() as c:
         row = c.execute("SELECT * FROM traces WHERE id=%s", (trace_id,)).fetchone()
-    if not row:
-        raise HTTPException(404)
+        if not row:
+            raise HTTPException(404)
+        row["actions"] = c.execute("SELECT id, payload, status FROM actions WHERE trace_id=%s ORDER BY id", (trace_id,)).fetchall()
     return row
 
 

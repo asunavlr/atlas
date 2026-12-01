@@ -34,7 +34,7 @@ def validate(sql: str) -> str:
         raise UnsafeSQL(f"table not allowed: {', '.join(sorted(bad))}")
     if isinstance(tree, exp.Select) and not tree.args.get("limit"):
         tree = tree.limit(MAX_ROWS)
-    return tree.sql(dialect="postgres")
+    return tree.sql(dialect="postgres", pretty=True)
 
 
 def run(conn, sql: str):
@@ -73,6 +73,8 @@ TEMPLATES = {
           count(*) FILTER (WHERE churned_at >= DATE '2026-07-01' AND churned_at < DATE '2026-10-01') AS churned_q3,
           count(*) FILTER (WHERE signup_date < DATE '2026-07-01' AND (churned_at IS NULL OR churned_at >= DATE '2026-07-01')) AS active_start_q3
         FROM customers GROUP BY uses_mobile""",
+    "releases": """
+        SELECT version, released_at, title FROM releases ORDER BY released_at""",
     "tickets_by_month": """
         SELECT to_char(date_trunc('month', created_at), 'YYYY-MM') AS month, category, count(*) AS tickets
         FROM tickets WHERE created_at >= DATE '2026-04-01'

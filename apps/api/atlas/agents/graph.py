@@ -59,7 +59,7 @@ def supervisor(s: State):
 
 def analyst(s: State):
     facts = {}
-    for name in ("churn_total", "churn_by_segment", "churn_reasons", "churn_mobile", "response_time", "tickets_by_month"):
+    for name in ("churn_total", "churn_by_segment", "churn_reasons", "churn_mobile", "response_time", "tickets_by_month", "releases"):
         with s["trace"].span("analyst", f"SQL: {name}") as step:
             safe, rows = sql.run(s["conn"], sql.TEMPLATES[name])
             facts[name] = {"sql": safe, "rows": _rows(rows)}
@@ -136,10 +136,10 @@ def reporter(s: State):
             r2 = q2["churned"] / q2["active_at_start"]
             r3 = q3["churned"] / q3["active_at_start"]
             headline = (f"Churn rose from {r2:.1%} in Q2 to {r3:.1%} in Q3 2026 "
-                        f"({q2['churned']} to {q3['churned']} customers, {q3['churned_mrr']:,.0f} EUR MRR lost in Q3).")
+                        f"({q2['churned']} to {q3['churned']} customers, €{q3['churned_mrr']:,.0f} MRR lost in Q3).")
         top = [c for c in s["causes"] if c["supported"]][:3]
         summary = headline + " Main causes: " + "; ".join(
-            f"{c['cause']} ({c['customers_lost']} customers, {c['mrr_lost']:,.0f} EUR MRR)" for c in top) + "."
+            f"{c['cause']} ({c['customers_lost']} customers, €{c['mrr_lost']:,.0f} MRR)" for c in top) + "."
         out = get_llm().complete("write", json.dumps({"summary": summary, "causes": top}))
         step.update(input_tokens=out.input_tokens, output_tokens=out.output_tokens)
         actions = [{"cause": c["cause"], "action": ACTIONS.get(c["cause"], f"Investigate {c['cause']} with the owning team.")} for c in top]
@@ -147,7 +147,14 @@ def reporter(s: State):
             "summary": out.text,
             "causes": s["causes"],
             "actions": actions,
-            "charts": {k: facts[k]["rows"] for k in ("churn_by_segment", "tickets_by_month", "response_time") if k in facts},
+            "headline": {
+                "q2_rate": round(q2["churned"] / q2["active_at_start"], 4) if q2 else None,
+                "q3_rate": round(q3["churned"] / q3["active_at_start"], 4) if q3 else None,
+                "q2_churned": q2["churned"] if q2 else None,
+                "q3_churned": q3["churned"] if q3 else None,
+                "q3_mrr_lost": q3["churned_mrr"] if q3 else None,
+            },
+            "charts": {k: facts[k]["rows"] for k in ("churn_total", "churn_by_segment", "churn_reasons", "tickets_by_month", "response_time", "releases") if k in facts},
             "sql": {k: v["sql"] for k, v in facts.items()},
         }
     return {"report": report}

@@ -1,16 +1,53 @@
 @import "tailwindcss";
 
-:root {
-  --bg: #0b0c0f;
-  --panel: #12141a;
-  --line: #23262f;
-  --text: #e8e9ed;
-  --muted: #8b8f9c;
-  --accent: #7c9cff;
+@theme {
+  --color-bg: #09090b;
+  --color-surface: #111113;
+  --color-raised: #17171a;
+  --color-line: #232327;
+  --color-line-strong: #2e2e33;
+  --color-fg: #f4f4f5;
+  --color-muted: #a1a1aa;
+  --color-subtle: #6b6b74;
+  --color-accent: #8b9cff;
+  --color-good: #4ade80;
+  --color-warn: #fbbf24;
+  --color-bad: #fb7185;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+html {
+  color-scheme: dark;
 }
 
 body {
-  background: var(--bg);
-  color: var(--text);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-feature-settings: "cv11", "ss01";
 }
+
+::selection {
+  background: color-mix(in oklab, var(--color-accent) 35%, transparent);
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.rise { animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-accent) 55%, transparent); }
+  100% { box-shadow: 0 0 0 10px transparent; }
+}
+.pulse-ring { animation: pulse-ring 1.2s ease-out infinite; }
+
+@keyframes slide-in {
+  from { transform: translateX(100%); }
+  to { transform: none; }
+}
+.slide-in { animation: slide-in 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+.recharts-cartesian-axis-tick-value { fill: var(--color-subtle); font-size: 11px; }
+.recharts-tooltip-cursor { fill: color-mix(in oklab, var(--color-fg) 4%, transparent); }
