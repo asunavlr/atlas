@@ -1,0 +1,35 @@
+{
+  "ran_at": "2026-12-01T20:42:53+00:00",
+  "questions": 30,
+  "k": 5,
+  "results": [
+    {
+      "config": "vector",
+      "hit@5": 0.967,
+      "mrr": 0.853,
+      "p50_ms": 0.9,
+      "cost_usd": 0.0
+    },
+    {
+      "config": "keyword",
+      "hit@5": 0.967,
+      "mrr": 0.861,
+      "p50_ms": 0.8,
+      "cost_usd": 0.0
+    },
+    {
+      "config": "hybrid",
+      "hit@5": 1.0,
+      "mrr": 0.892,
+      "p50_ms": 1.8,
+      "cost_usd": 0.0
+    },
+    {
+      "config": "hybrid + query rewrite",
+      "hit@5": 1.0,
+      "mrr": 0.834,
+      "p50_ms": 1.7,
+      "cost_usd": 0.0
+    }
+  ]
+}

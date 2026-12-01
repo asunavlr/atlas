@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #0b0c0f;
+  --panel: #12141a;
+  --line: #23262f;
+  --text: #e8e9ed;
+  --muted: #8b8f9c;
+  --accent: #7c9cff;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}

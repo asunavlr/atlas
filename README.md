@@ -1,0 +1,161 @@
+# ATLAS
+
+**Multi-agent investigations over company data, with citations, guardrails and measured retrieval quality.**
+
+Ask a business question. ATLAS routes it to specialised agents that query the database, search internal documents and customer tickets, check every claim against evidence, and return a report with charts, sources and proposed actions that wait for human approval.
+
+Runs fully offline for **$0**: the LLM and the embeddings are deterministic mocks behind a provider interface, so you can swap in a real model with one environment variable.
+
+## The demo
+
+> *"Why did customer churn increase in Q3? Compare complaints with product releases and recommend three actions."*
+
+The data comes from **Fieldstack**, a fictional B2B SaaS generated with a fixed seed: 1,500 customers, 1,656 support tickets, 284 feedback responses, 5 releases and 10 internal documents. Three causes of churn are hidden in it. The agents are not told what they are.
+
+ATLAS returns:
+
+> Churn rose from 2.6% in Q2 to 5.8% in Q3 2026 (29 to 72 customers, 22,887 EUR MRR lost in Q3). Main causes: mobile sync problems (20 customers, 5,722 EUR MRR); slow support (13 customers, 5,580 EUR MRR); price increase (13 customers, 1,127 EUR MRR).
+
+Each cause links to the release notes, postmortem, pricing memo and tickets that support it. Generic reasons with no internal evidence, like "switched to a competitor", are flagged as unsupported instead of being reported as causes.
+
+## How it works
+
+```
+                  ┌────────────┐
+question ───────▶ │ supervisor │  routes the question
+                  └─────┬──────┘
+                        ▼
+                  ┌────────────┐   text-to-SQL, validated with sqlglot,
+                  │  analyst   │   run in a READ ONLY transaction
+                  └─────┬──────┘
+                        ▼
+                  ┌────────────┐   hybrid search: pgvector + Postgres full-text,
+                  │ researcher │   fused with Reciprocal Rank Fusion
+                  └─────┬──────┘
+                        ▼
+                  ┌──────────────┐
+                  │ investigator │ links each churn reason to its evidence
+                  └─────┬────────┘
+                        ▼
+                  ┌────────────┐   a cause needs numbers AND 2+ sources,
+                  │  verifier  │   at least one internal doc or release
+                  └─────┬──────┘
+                        ▼
+                  ┌────────────┐   report, charts, citations;
+                  │  reporter  │   actions saved as "pending"
+                  └────────────┘
+                        ▼
+                human approves or rejects each action
+```
+
+Built with **LangGraph**. Every step is traced with latency, tokens and cost.
+
+## What's in it today
+
+| Area | Implementation |
+|---|---|
+| Agents | LangGraph state graph, 6 nodes, conditional routing |
+| Retrieval | pgvector (HNSW, cosine) + Postgres full-text, RRF fusion, metadata filters (kind, date), query rewriting |
+| Text-to-SQL | sqlglot AST validation: single SELECT, table allowlist, no DML/DDL, automatic LIMIT; READ ONLY transaction, 3s timeout |
+| Grounding | Verifier rejects causes without numeric and documentary support |
+| Human in the loop | Proposed actions stored as `pending`, approved or rejected via API/UI |
+| Observability | Per-step trace (agent, latency, tokens, cost) stored in Postgres |
+| Evaluation | 30 labelled questions, 4 retrieval configs, hit@5 / MRR / latency |
+| Providers | `LLM` interface: `MockLLM` (default), `AnthropicLLM` (opt-in) |
+| API | FastAPI + Pydantic |
+| UI | Next.js 15, React 19, Tailwind 4 |
+| Infra | Docker Compose, GitHub Actions (tests + retrieval quality gate) |
+
+## Eval lab results
+
+Measured on the 30 questions in `apps/api/atlas/evaluation/questions.json`. Regenerate with `uv run python -m atlas.evaluation.run`.
+
+| Config | hit@5 | MRR | p50 latency |
+|---|---|---|---|
+| vector | 0.967 | 0.853 | 0.9 ms |
+| keyword | 0.967 | 0.861 | 0.8 ms |
+| **hybrid** | **1.000** | **0.892** | 1.8 ms |
+| hybrid + query rewrite | 1.000 | 0.834 | 1.7 ms |
+
+Hybrid search beats either method alone. Synonym-based query rewriting did *not* help ranking here: it raised recall elsewhere but pushed the right document down. So the eval keeps it as a separate config instead of assuming it helps. The corpus is small, so treat these as a baseline, not a claim about production scale.
+
+## Run it
+
+```bash
+docker compose up -d db                 # Postgres 17 + pgvector on :5433
+
+cd apps/api
+uv sync
+uv run python -m atlas.setup            # generate Fieldstack, load, index (~2s)
+uv run uvicorn atlas.main:app --reload  # API on :8000, docs at /docs
+uv run pytest ../../tests               # 18 tests
+
+cd ../web
+npm install && npm run dev              # UI on :3000
+```
+
+To use a real model instead of the mock: `ATLAS_LLM=anthropic ANTHROPIC_API_KEY=... uvicorn atlas.main:app`.
+
+## API
+
+| Method | Path | |
+|---|---|---|
+| POST | `/investigate` | Run the full agent workflow |
+| GET | `/search?q=&mode=hybrid\|vector\|keyword` | Retrieval only |
+| POST | `/sql` | Run SQL through the guardrails |
+| POST | `/actions/{id}/approve\|reject` | Human approval |
+| GET | `/traces`, `/traces/{id}` | Past investigations |
+| GET | `/evals` | Latest eval results |
+
+## Roadmap
+
+Planned, **not built yet**:
+
+**Retrieval**
+- Cross-encoder reranking (bge-reranker or Cohere Rerank) as a 5th eval config
+- True BM25 (ParadeDB `pg_search`) in place of `ts_rank`
+- Real embedding models (local sentence-transformers, OpenAI, Voyage) compared in the eval lab
+- Contextual retrieval: chunk-level context prepended before embedding
+- Ingestion of PDF, DOCX, spreadsheets and URLs, with document versioning
+- S3-compatible storage (MinIO locally) for raw files
+
+**Agents**
+- LLM-written SQL from the schema (today: vetted templates), still through the same validator
+- Persistent agent state with LangGraph checkpointers (Postgres) to resume investigations
+- LangGraph `interrupt` for approval mid-graph, not only at the end
+- Tool calling to real integrations (Jira, Linear, Slack) behind the approval step
+- WebSockets or SSE to stream agent steps live to the UI
+
+**Evaluation and observability**
+- RAGAS: faithfulness, answer relevancy, context precision
+- LLM-as-judge evals and model comparison (Claude, GPT, open models) on cost and quality
+- Langfuse for LLM traces and prompt versioning
+- OpenTelemetry spans across API, agents and database
+- Prometheus metrics and Grafana dashboards (latency, tokens, cost per request)
+
+**Platform**
+- Multi-tenancy with Postgres row-level security and tenant-scoped indexes
+- RBAC and document-level permissions enforced at retrieval time
+- Audit log, API keys and rate limiting (Redis)
+- Background ingestion workers (Celery + Redis) with retries
+- shadcn/ui component library
+- Terraform deployment and a hosted demo environment
+
+## Repository
+
+```
+atlas/
+├── apps/
+│   ├── api/atlas/
+│   │   ├── agents/       # LangGraph workflow
+│   │   ├── analytics/    # text-to-SQL + guardrails
+│   │   ├── retrieval/    # hybrid search
+│   │   ├── ingestion/    # chunking and indexing
+│   │   ├── evaluation/   # eval lab
+│   │   ├── providers/    # LLM and embedding interfaces
+│   │   └── data/         # Fieldstack generator
+│   └── web/              # Next.js UI
+├── tests/
+├── docs/decisions/       # architecture decision records
+└── docker-compose.yml
+```
