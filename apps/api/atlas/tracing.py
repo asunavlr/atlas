@@ -8,6 +8,7 @@ from contextlib import contextmanager
 
 from opentelemetry.trace import Status, StatusCode
 
+from atlas.metrics import record_step
 from atlas.telemetry import tracer
 
 
@@ -33,6 +34,7 @@ class Trace:
             finally:
                 step["ms"] = round((time.perf_counter() - t) * 1000, 1)
                 self.steps.append(step)
+                record_step(step)
                 otel.set_attribute("atlas.detail", step["detail"])
                 for k in ("input_tokens", "output_tokens", "cost_usd"):
                     otel.set_attribute(f"llm.{k}", step[k])

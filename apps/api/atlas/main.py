@@ -2,10 +2,12 @@ import json
 from datetime import date
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 
+from atlas import metrics
 from atlas.agents.graph import investigate
 from atlas.analytics.sql import TEMPLATES, UnsafeSQL, run
 from atlas.config import LLM_PROVIDER
@@ -16,6 +18,7 @@ from atlas.telemetry import setup as setup_telemetry
 
 app = FastAPI(title="ATLAS", version="0.1.0", description="Multi-agent investigation platform over company data.")
 setup_telemetry(app)
+app.middleware("http")(metrics.http_middleware)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], allow_methods=["*"], allow_headers=["*"])
 
 
@@ -37,7 +40,15 @@ def health():
 @app.post("/investigate")
 def post_investigate(body: Ask):
     with session() as c:
-        return investigate(c, body.question)
+        try:
+            out = investigate(c, body.question)
+        except Exception:
+            metrics.INVESTIGATIONS.labels("error").inc()
+            raise
+    metrics.INVESTIGATIONS.labels("ok").inc()
+    for cause in out["report"]["causes"]:
+        metrics.CAUSES.labels(str(cause["supported"]).lower()).inc()
+    return out
 
 
 @app.get("/search")
@@ -62,6 +73,7 @@ def post_sql(body: SQLRequest):
         try:
             safe, rows = run(c, body.sql)
         except UnsafeSQL as e:
+            metrics.SQL_REJECTED.inc()
             raise HTTPException(400, f"rejected: {e}")
     return {"sql": safe, "rows": rows}
 
@@ -98,6 +110,7 @@ def decide(action_id: int, decision: str):
             (status, action_id)).fetchone()
     if not row:
         raise HTTPException(409, "action not found or already decided")
+    metrics.ACTIONS.labels(decision).inc()
     # The approved action is a mock: it records the task instead of calling Jira or Linear.
     return row
 
@@ -108,3 +121,8 @@ def evals():
     if not p.exists():
         raise HTTPException(404, "run: python -m atlas.evaluation.run")
     return json.loads(p.read_text())
+
+
+@app.get("/metrics", include_in_schema=False)
+def prometheus_metrics():
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)

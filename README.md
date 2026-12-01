@@ -56,6 +56,12 @@ With OpenTelemetry on, one investigation is one trace: the HTTP request, each ag
 
 ![One /investigate request in Jaeger: 72 spans across 6 agents](docs/img/jaeger-trace.png)
 
+### Metrics
+
+The API exposes Prometheus metrics at `/metrics`: request latency by route, latency per agent, tokens and cost per agent, causes supported vs rejected by the verifier, SQL queries blocked by the guardrails, and human approvals. Grafana loads the dashboard automatically.
+
+![Grafana dashboard after a few minutes of load](docs/img/grafana.png)
+
 ## What's in it today
 
 | Area | Implementation |
@@ -65,6 +71,7 @@ With OpenTelemetry on, one investigation is one trace: the HTTP request, each ag
 | Text-to-SQL | sqlglot AST validation: single SELECT, table allowlist, no DML/DDL, automatic LIMIT; READ ONLY transaction, 3s timeout |
 | Grounding | Verifier rejects causes without numeric and documentary support |
 | Human in the loop | Proposed actions stored as `pending`, approved or rejected via API/UI |
+| Metrics | Prometheus (`/metrics`) + provisioned Grafana dashboard: latency p50/p95 per route and per agent, tokens, cost, verifier outcomes, blocked SQL, approvals |
 | Observability | OpenTelemetry: one trace per request, HTTP -> agent spans -> SQL spans, tokens and cost as span attributes, exported to Jaeger. Per-step trace also stored in Postgres for the UI |
 | Evaluation | 30 labelled questions, 4 retrieval configs, hit@5 / MRR / latency |
 | Providers | `LLM` interface: `MockLLM` (default), `AnthropicLLM` (opt-in) |
@@ -94,8 +101,12 @@ Measured with `scripts/bench.py` (30 requests after warm-up, mock LLM, local Pos
 |---|---|---|
 | New connection per request | 66.3 ms | 73.2 ms |
 | Connection pool (psycopg_pool) | 60.7 ms | 65.4 ms |
+| Pool, OpenTelemetry off (re-run) | 64.1 ms | 69.9 ms |
+| Pool, OpenTelemetry on (72 spans per request) | 70.0 ms | 98.3 ms |
 
 The trace pointed at connection setup, and pooling removed about 6 ms per request (8%). The breakdown afterwards showed the rest: the researcher runs 14 hybrid searches in sequence (36 ms), and keyword search is most of each one. With a real LLM, model calls dominate, so the next win there is running the researcher's searches in parallel.
+
+Tracing costs about 6 ms at p50 and 28 ms at p95, which is why it stays opt-in. Under sustained mixed load (Grafana screenshot) `/investigate` p50 rose to about 165 ms. The load included local reranker calls in the same process, which compete for CPU; that is a hypothesis to confirm, not a measured cause. Running the reranker as its own service is on the roadmap.
 
 ## Run it
 
@@ -112,7 +123,14 @@ cd ../web
 npm install && npm run dev              # UI on :3000
 ```
 
-Tracing (optional, free): `docker compose up -d jaeger`, start the API with `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`, open http://localhost:16686.
+Observability (optional, free):
+
+```bash
+docker compose up -d jaeger prometheus grafana
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 uv run uvicorn atlas.main:app --host 0.0.0.0
+```
+
+Traces: http://localhost:16686 · Metrics: http://localhost:9090 · Dashboard: http://localhost:3001
 
 To use a real model instead of the mock: `ATLAS_LLM=anthropic ANTHROPIC_API_KEY=... uvicorn atlas.main:app`.
 
@@ -150,7 +168,8 @@ Planned, **not built yet**:
 - RAGAS: faithfulness, answer relevancy, context precision
 - LLM-as-judge evals and model comparison (Claude, GPT, open models) on cost and quality
 - Langfuse for LLM traces and prompt versioning
-- Prometheus metrics and Grafana dashboards (latency, tokens, cost per request)
+- Prometheus alerting rules (latency SLO, error rate) and Alertmanager
+- Reranker as a separate service so it cannot starve the API of CPU
 
 **Platform**
 - Multi-tenancy with Postgres row-level security and tenant-scoped indexes
