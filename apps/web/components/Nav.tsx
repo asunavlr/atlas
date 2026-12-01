@@ -11,6 +11,7 @@ export const SECTIONS = [
   { id: "evidence", label: "Evidence" },
   { id: "observability", label: "Observability" },
   { id: "evals", label: "Evals" },
+  { id: "hood", label: "Code" },
 ];
 
 export function Nav() {

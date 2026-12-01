@@ -25,6 +25,8 @@ ATLAS returns:
 | ![](docs/img/ui-findings.png) | ![](docs/img/ui-sources.png) |
 | **Evidence charts** | **Try to break the SQL guard** |
 | ![](docs/img/ui-evidence.png) | ![](docs/img/ui-guardrail.png) |
+| **LangGraph, with each node's code** | **OpenTelemetry trace, read from Jaeger** |
+| ![](docs/img/ui-langgraph.png) | ![](docs/img/ui-trace.png) |
 
 Each cause links to the release notes, postmortem, pricing memo and tickets that support it. Generic reasons with no internal evidence, like "switched to a competitor", are flagged as unsupported instead of being reported as causes.
 
@@ -86,7 +88,7 @@ The API exposes Prometheus metrics at `/metrics`: request latency by route, late
 | Evaluation | 30 labelled questions, 4 retrieval configs, hit@5 / MRR / latency |
 | Providers | `LLM` interface: `MockLLM` (default), `AnthropicLLM` (opt-in) |
 | API | FastAPI + Pydantic |
-| UI | Next.js 15, React 19, Tailwind 4, Motion, Lenis, Recharts. One page: live agent graph with the messages agents pass, cited findings, scroll-animated evidence charts, in-app observability (span waterfall, latency, per-agent time), an interactive SQL guardrail, and the eval lab |
+| UI | Next.js 15, React 19, Tailwind 4, Motion, Lenis, Recharts. One page: live agent graph with the messages agents pass, cited findings, scroll-animated evidence charts, in-app observability (span waterfall, latency, per-agent time), an interactive SQL guardrail, the eval lab, and an under-the-hood section with the compiled LangGraph and its code, the OpenTelemetry trace tree from Jaeger, and a live API explorer built from the OpenAPI spec |
 | Infra | Docker Compose, GitHub Actions (tests + retrieval quality gate) |
 
 ## Eval lab results
@@ -154,6 +156,9 @@ To use a real model instead of the mock: `ATLAS_LLM=anthropic ANTHROPIC_API_KEY=
 | POST | `/actions/{id}/approve\|reject` | Human approval |
 | GET | `/traces`, `/traces/{id}` | Past investigations |
 | GET | `/evals` | Latest eval results |
+| GET | `/stats` | Live numbers for the in-app observability panel |
+| GET | `/graph` | The compiled LangGraph and the source of each node |
+| GET | `/traces/{id}/spans` | OpenTelemetry spans for one run, read back from Jaeger |
 
 ## Roadmap
 

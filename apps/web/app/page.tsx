@@ -8,6 +8,7 @@ import { Evidence } from "@/components/Evidence";
 import { Findings } from "@/components/Findings";
 import { Footer } from "@/components/Footer";
 import { Hero } from "@/components/Hero";
+import { Hood } from "@/components/Hood";
 import { scrollToId, SmoothScroll } from "@/components/motion";
 import { Nav } from "@/components/Nav";
 import { Observability } from "@/components/Observability";
@@ -73,6 +74,7 @@ export default function Home() {
           </div>
         )}
         <Evals />
+        {inv && <Hood key={inv.trace_id} inv={inv} />}
       </main>
       <Footer />
     </>

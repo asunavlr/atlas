@@ -99,3 +99,22 @@ export const extra = {
     return { ok: false, reason: String(body.detail ?? r.statusText).replace(/^rejected: /, "") };
   },
 };
+
+export type GraphDef = {
+  nodes: { id: string; source: string | null }[];
+  edges: { source: string; target: string; conditional: boolean }[];
+  build: string;
+};
+export type Span = { id: string; parent: string | null; name: string; start_us: number; duration_us: number; attributes: Record<string, string | number> };
+
+export const hood = {
+  graph: () => call<GraphDef>("/graph"),
+  spans: (id: string) => call<{ otel_trace_id: string; spans: Span[] }>(`/traces/${id}/spans`),
+  openapi: () => call<{ paths: Record<string, Record<string, { summary?: string; description?: string; parameters?: { name: string; in: string; required?: boolean }[] }>> }>("/openapi.json"),
+  raw: async (method: string, path: string, body?: unknown) => {
+    const t = performance.now();
+    const r = await fetch(`${API}${path}`, { method, headers: body ? { "content-type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
+    const text = await r.text();
+    return { status: r.status, ms: Math.round(performance.now() - t), text };
+  },
+};

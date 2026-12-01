@@ -1,13 +1,17 @@
+import inspect
 import json
+import os
 from datetime import date
 from pathlib import Path
 
+import httpx
 from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 
 from atlas import metrics
+from atlas.agents import graph as agent_graph
 from atlas.agents.graph import investigate
 from atlas.analytics.sql import TEMPLATES, UnsafeSQL, run
 from atlas.config import LLM_PROVIDER
@@ -32,6 +36,7 @@ class SQLRequest(BaseModel):
 
 @app.get("/health")
 def health():
+    """Database reachable, which LLM provider is active, how many chunks are indexed."""
     with session() as c:
         n = c.execute("SELECT count(*) AS n FROM chunks").fetchone()["n"]
     return {"ok": True, "llm": LLM_PROVIDER, "chunks": n}
@@ -39,6 +44,7 @@ def health():
 
 @app.post("/investigate")
 def post_investigate(body: Ask):
+    """Runs the full six-agent investigation and returns the report, trace and pending actions."""
     with session() as c:
         try:
             out = investigate(c, body.question)
@@ -53,6 +59,7 @@ def post_investigate(body: Ask):
 
 @app.get("/search")
 def get_search(q: str, mode: str = "hybrid", k: int = 8, kind: str | None = None, since: date | None = None, rerank: bool = False):
+    """Retrieval only: hybrid, vector or keyword search, with optional reranking."""
     if mode not in ("hybrid", "vector", "keyword"):
         raise HTTPException(400, "mode must be hybrid, vector or keyword")
     filters = {"kinds": [kind] if kind else None, "since": since}
@@ -80,17 +87,20 @@ def post_sql(body: SQLRequest):
 
 @app.get("/sql/templates")
 def sql_templates():
+    """The vetted SQL the mock text-to-SQL chooses from."""
     return TEMPLATES
 
 
 @app.get("/traces")
 def traces(limit: int = 20):
+    """Recent investigations."""
     with session() as c:
         return c.execute("SELECT id, created_at, question FROM traces ORDER BY created_at DESC LIMIT %s", (limit,)).fetchall()
 
 
 @app.get("/traces/{trace_id}")
 def trace(trace_id: str):
+    """One stored investigation: steps, report and actions."""
     with session() as c:
         row = c.execute("SELECT * FROM traces WHERE id=%s", (trace_id,)).fetchone()
         if not row:
@@ -118,6 +128,7 @@ def decide(action_id: int, decision: str):
 
 @app.get("/evals")
 def evals():
+    """Latest retrieval evaluation results."""
     p = Path(__file__).parent / "evaluation" / "results.json"
     if not p.exists():
         raise HTTPException(404, "run: python -m atlas.evaluation.run")
@@ -156,3 +167,45 @@ def stats():
         "agents": {a: round(sum(v) / len(v), 2) for a, v in per_agent.items()},
         "recent_ms": [round(x, 1) for x in reversed(runs[:40])],
     }
+
+
+@app.get("/graph")
+def graph_definition():
+    """The compiled LangGraph (nodes and edges as LangGraph reports them) and the code behind each node."""
+    g = agent_graph.GRAPH.get_graph()
+    fns = {"supervisor": agent_graph.supervisor, "analyst": agent_graph.analyst, "researcher": agent_graph.researcher,
+           "investigator": agent_graph.investigator, "verifier": agent_graph.verifier, "reporter": agent_graph.reporter}
+    return {
+        "nodes": [{"id": n, "source": inspect.getsource(fns[n]) if n in fns else None} for n in g.nodes],
+        "edges": [{"source": e.source, "target": e.target, "conditional": e.conditional} for e in g.edges],
+        "build": inspect.getsource(agent_graph.build_graph) + "\n\n" + inspect.getsource(agent_graph._after_supervisor),
+        "mermaid": g.draw_mermaid(),
+    }
+
+
+JAEGER_URL = os.getenv("JAEGER_URL", "http://localhost:16686")
+SPAN_ATTRS = ("atlas.detail", "db.statement", "http.route", "http.status_code", "llm.input_tokens", "llm.output_tokens", "llm.cost_usd")
+
+
+@app.get("/traces/{trace_id}/spans")
+def trace_spans(trace_id: str):
+    """The OpenTelemetry spans for one investigation, read back from Jaeger."""
+    try:
+        r = httpx.get(f"{JAEGER_URL}/api/traces", timeout=5, params={
+            "service": "atlas-api", "tags": json.dumps({"atlas.trace_id": trace_id}), "limit": 1})
+        r.raise_for_status()
+        data = r.json()["data"]
+    except (httpx.HTTPError, KeyError):
+        raise HTTPException(503, "Jaeger is not reachable. Start it with: docker compose up -d jaeger")
+    if not data:
+        raise HTTPException(404, "No spans for this trace. Was the API started with OTEL_EXPORTER_OTLP_ENDPOINT?")
+    spans = data[0]["spans"]
+    t0 = min(s["startTime"] for s in spans)
+    out = []
+    for s in spans:
+        tags = {t["key"]: t["value"] for t in s["tags"] if t["key"] in SPAN_ATTRS}
+        parent = next((ref["spanID"] for ref in s["references"] if ref["refType"] == "CHILD_OF"), None)
+        out.append({"id": s["spanID"], "parent": parent, "name": s["operationName"], "start_us": s["startTime"] - t0,
+                    "duration_us": s["duration"], "attributes": tags})
+    out.sort(key=lambda x: x["start_us"])
+    return {"otel_trace_id": data[0]["traceID"], "spans": out}
